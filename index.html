@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>測尺シート</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --primary: #1F4E79;
+      --primary-mid: #2E75B6;
+      --primary-light: #D6E4F0;
+      --yellow: #FFF2CC;
+    }
+    body { font-family: 'Hiragino Sans', 'Meiryo', sans-serif; background: #F0F4F8; }
+    .tab-btn {
+      padding: 10px 20px; font-size: 14px; font-weight: 600; cursor: pointer;
+      border: none; transition: all .2s; white-space: nowrap;
+    }
+    .tab-btn.active   { background: var(--primary); color: white; border-bottom: 3px solid #4FC3F7; }
+    .tab-btn.inactive { background: #E2EAF4; color: #374151; }
+    .tab-btn.inactive:hover { background: var(--primary-light); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .card { background: white; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    .th { background: var(--primary); color: white; padding: 8px 12px; text-align: center; font-size: 13px; white-space: nowrap; }
+    .td { padding: 8px 12px; font-size: 13px; border-bottom: 1px solid #E5E7EB; text-align: center; }
+    .td.left { text-align: left; }
+    tr:nth-child(even) td { background: #F0F4F8; }
+    .form-label { font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 4px; display: block; }
+    .form-input {
+      width: 100%; padding: 8px 12px; font-size: 14px; border: 1px solid #D1D5DB;
+      border-radius: 6px; outline: none; transition: border-color .2s;
+    }
+    .form-input:focus { border-color: var(--primary-mid); box-shadow: 0 0 0 2px rgba(46,117,182,.15); }
+    .btn-primary {
+      background: var(--primary); color: white; padding: 9px 20px; border: none;
+      border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; transition: .2s;
+    }
+    .btn-primary:hover { background: var(--primary-mid); }
+    .btn-secondary {
+      background: #E5E7EB; color: #374151; padding: 9px 20px; border: none;
+      border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; transition: .2s;
+    }
+    .btn-secondary:hover { background: #D1D5DB; }
+    .btn-danger {
+      background: #FEE2E2; color: #DC2626; padding: 5px 12px; border: none;
+      border-radius: 5px; font-size: 12px; font-weight: 600; cursor: pointer; transition: .2s;
+    }
+    .btn-danger:hover { background: #FECACA; }
+    .btn-sm {
+      background: var(--primary-light); color: var(--primary); padding: 5px 12px; border: none;
+      border-radius: 5px; font-size: 12px; font-weight: 600; cursor: pointer; transition: .2s;
+    }
+    .btn-sm:hover { background: #BFDBFE; }
+    .metric-toggle label {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px;
+      border-radius: 20px; cursor: pointer; font-size: 13px; font-weight: 600;
+      border: 2px solid; transition: .2s; user-select: none;
+    }
+    .metric-toggle input { display: none; }
+    .delta-pos  { color: #16A34A; font-weight: 600; }
+    .delta-neg  { color: #DC2626; font-weight: 600; }
+    .delta-zero { color: #6B7280; }
+    .page-header {
+      background: var(--primary); color: white; padding: 14px 24px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .summary-card {
+      background: var(--yellow); border: 1px solid #FCD34D;
+      border-radius: 8px; padding: 14px 18px; text-align: center;
+    }
+    .summary-card .val { font-size: 22px; font-weight: 700; color: var(--primary); }
+    .summary-card .sub { font-size: 11px; color: #6B7280; margin-top: 2px; }
+    .empty-state { text-align: center; padding: 48px; color: #9CA3AF; font-size: 14px; }
+    select.form-input { cursor: pointer; }
+
+    /* ---- Mobile base ---- */
+    * { -webkit-tap-highlight-color: transparent; }
+    #main-content { padding: 16px; max-width: 1100px; margin: 0 auto; }
+
+    /* ---- Auth ---- */
+    .auth-badge {
+      margin-left: auto; display: flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 600;
+    }
+    .auth-btn {
+      background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.4);
+      color: white; padding: 6px 14px; border-radius: 20px; font-size: 13px;
+      font-weight: 600; cursor: pointer; transition: .2s; white-space: nowrap;
+    }
+    .auth-btn:hover { background: rgba(255,255,255,.25); }
+    .auth-btn.unlocked { background: rgba(74,222,128,.25); border-color: #4ADE80; }
+
+    /* Modal overlay */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.55); z-index: 1000;
+      align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: white; border-radius: 12px; padding: 32px;
+      width: 380px; max-width: 92vw;
+      box-shadow: 0 20px 60px rgba(0,0,0,.3);
+      animation: modalIn .15s ease;
+    }
+    @keyframes modalIn { from { transform: scale(.95); opacity:0; } to { transform: scale(1); opacity:1; } }
+    .modal-title { font-size: 18px; font-weight: 700; color: var(--primary); margin-bottom: 6px; }
+    .modal-sub   { font-size: 13px; color: #6B7280; margin-bottom: 20px; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+
+    /* Lock screen */
+    .lock-screen {
+      text-align: center; padding: 60px 24px;
+    }
+    .lock-icon { font-size: 52px; margin-bottom: 16px; }
+    .lock-title { font-size: 18px; font-weight: 700; color: #374151; margin-bottom: 8px; }
+    .lock-sub   { font-size: 14px; color: #9CA3AF; margin-bottom: 24px; }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="page-header">
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <path d="M3 3h18v18H3z"/><path d="M3 9h18M3 15h18M9 3v18"/>
+  </svg>
+  <div>
+    <div style="font-size:18px;font-weight:700;">測尺シート</div>
+    <div style="font-size:11px;opacity:.75;">馬の体高・胸囲・管囲・体重 管理</div>
+  </div>
+  <div class="auth-badge">
+    <span id="sync-status" style="font-size:11px;opacity:.9;margin-right:6px;white-space:nowrap;"></span>
+    <span id="auth-label" style="opacity:.8;font-size:12px;">閲覧モード</span>
+    <button id="auth-btn" class="auth-btn" onclick="handleAuthBtn()">🔒 ログイン</button>
+  </div>
+</div>
+
+<!-- Tab Navigation (desktop top / mobile bottom) -->
+<div id="tab-nav" style="background:white;border-bottom:1px solid #E5E7EB;display:flex;overflow-x:auto;">
+  <button class="tab-btn active"   onclick="switchTab('trend',event)">  <span class="tab-icon">📈</span><span class="tab-label"> 馬別推移</span></button>
+  <button class="tab-btn inactive" onclick="switchTab('input',event)">  <span class="tab-icon">✏️</span><span class="tab-label"> 測定入力</span></button>
+  <button class="tab-btn inactive" onclick="switchTab('summary',event)"><span class="tab-icon">📋</span><span class="tab-label"> 最新一覧</span></button>
+  <button class="tab-btn inactive" onclick="switchTab('master',event)"> <span class="tab-icon">🐴</span><span class="tab-label"> マスタ</span></button>
+</div>
+
+<!-- Main Content -->
+<div id="main-content">
+
+  <!-- ========== Tab: 馬別推移 ========== -->
+  <div id="tab-trend" class="tab-panel active">
+    <div class="card" style="padding:20px;margin-bottom:16px;">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
+        <div style="flex:1;min-width:200px;">
+          <label class="form-label">馬を選択</label>
+          <select id="trend-horse-select" class="form-input" onchange="renderTrend()">
+            <option value="">-- 馬を選んでください --</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-secondary" onclick="exportCSV()">⬇ CSV出力</button>
+        </div>
+      </div>
+      <div class="metric-toggle" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;" id="metric-toggles">
+        <label style="border-color:#3B82F6;background:#EFF6FF;color:#1D4ED8;">
+          <input type="checkbox" value="height" checked onchange="renderTrend()">体高 (cm)
+        </label>
+        <label style="border-color:#10B981;background:#ECFDF5;color:#065F46;">
+          <input type="checkbox" value="chest" checked onchange="renderTrend()">胸囲 (cm)
+        </label>
+        <label style="border-color:#F59E0B;background:#FFFBEB;color:#92400E;">
+          <input type="checkbox" value="cannon" checked onchange="renderTrend()">管囲 (cm)
+        </label>
+        <label style="border-color:#EF4444;background:#FEF2F2;color:#991B1B;">
+          <input type="checkbox" value="weight" onchange="renderTrend()">体重 (kg)
+        </label>
+      </div>
+    </div>
+    <div id="trend-content">
+      <div class="empty-state card">馬を選択すると推移グラフが表示されます</div>
+    </div>
+  </div>
+
+  <!-- ========== Tab: 測定入力 ========== -->
+  <div id="tab-input" class="tab-panel">
+    <!-- Lock screen (shown when not authenticated) -->
+    <div id="input-lock" class="card lock-screen" style="display:none;">
+      <div class="lock-icon">🔒</div>
+      <div class="lock-title">ログインが必要です</div>
+      <div class="lock-sub">測定データの入力にはパスワード認証が必要です</div>
+      <button class="btn-primary" onclick="openLoginModal()">ログインする</button>
+    </div>
+    <!-- Content (shown when authenticated) -->
+    <div id="input-content" style="display:none;">
+      <div class="card" style="padding:24px;max-width:560px;">
+        <h2 style="font-size:16px;font-weight:700;color:var(--primary);margin-bottom:20px;">測定データ入力</h2>
+        <form id="measurement-form" onsubmit="saveMeasurement(event)">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+            <div>
+              <label class="form-label">測定日 <span style="color:red">*</span></label>
+              <input type="date" id="f-date" class="form-input" required>
+            </div>
+            <div>
+              <label class="form-label">馬名 <span style="color:red">*</span></label>
+              <select id="f-horse" class="form-input" required>
+                <option value="">選択してください</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label">体高 (cm)</label>
+              <input type="number" id="f-height" class="form-input" step="0.1" min="0" inputmode="decimal" placeholder="例: 155.5">
+            </div>
+            <div>
+              <label class="form-label">胸囲 (cm)</label>
+              <input type="number" id="f-chest" class="form-input" step="0.1" min="0" inputmode="decimal" placeholder="例: 175.0">
+            </div>
+            <div>
+              <label class="form-label">管囲 (cm)</label>
+              <input type="number" id="f-cannon" class="form-input" step="0.1" min="0" inputmode="decimal" placeholder="例: 18.5">
+            </div>
+            <div>
+              <label class="form-label">体重 (kg)</label>
+              <input type="number" id="f-weight" class="form-input" step="0.5" min="0" inputmode="decimal" placeholder="例: 420">
+            </div>
+          </div>
+          <div style="margin-top:14px;">
+            <label class="form-label">メモ</label>
+            <input type="text" id="f-memo" class="form-input" placeholder="自由記入欄">
+          </div>
+          <div style="margin-top:20px;display:flex;gap:10px;">
+            <button type="submit" class="btn-primary">保存する</button>
+            <button type="button" class="btn-secondary" onclick="clearForm()">クリア</button>
+          </div>
+        </form>
+        <div id="form-msg" style="margin-top:12px;font-size:13px;"></div>
+      </div>
+      <div class="card" style="padding:20px;margin-top:16px;">
+        <h3 style="font-size:14px;font-weight:700;color:var(--primary);margin-bottom:12px;">最近の入力履歴</h3>
+        <div id="recent-list" style="overflow-x:auto;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== Tab: 最新一覧 ========== -->
+  <div id="tab-summary" class="tab-panel">
+    <div class="card" style="padding:20px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <h2 style="font-size:16px;font-weight:700;color:var(--primary);">最新測定値一覧</h2>
+        <button class="btn-secondary" onclick="exportCSV()">⬇ CSV出力</button>
+      </div>
+      <div id="summary-table" style="overflow-x:auto;"></div>
+    </div>
+  </div>
+
+  <!-- ========== Tab: 馬名マスタ ========== -->
+  <div id="tab-master" class="tab-panel">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;" class="responsive-grid">
+      <!-- Add form (auth only) -->
+      <div class="card" style="padding:24px;">
+        <!-- Lock state -->
+        <div id="master-lock" class="lock-screen" style="display:none;padding:40px 16px;">
+          <div class="lock-icon" style="font-size:36px;">🔒</div>
+          <div class="lock-title" style="font-size:15px;">ログインが必要です</div>
+          <div class="lock-sub" style="font-size:12px;">馬の追加・削除にはパスワード認証が必要です</div>
+          <button class="btn-primary" style="font-size:13px;padding:7px 16px;" onclick="openLoginModal()">ログインする</button>
+        </div>
+        <!-- Edit state -->
+        <div id="master-form-wrap" style="display:none;">
+          <h2 style="font-size:16px;font-weight:700;color:var(--primary);margin-bottom:20px;">馬を追加</h2>
+          <form id="horse-form" onsubmit="saveHorse(event)">
+            <div style="margin-bottom:14px;">
+              <label class="form-label">馬名 <span style="color:red">*</span></label>
+              <input type="text" id="h-name" class="form-input" required placeholder="例: ○○○2025">
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+              <div>
+                <label class="form-label">性別</label>
+                <select id="h-sex" class="form-input">
+                  <option value="">-</option>
+                  <option value="牡">牡</option>
+                  <option value="牝">牝</option>
+                  <option value="騸">騸</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label">生年月日</label>
+                <input type="date" id="h-birth" class="form-input">
+              </div>
+            </div>
+            <div style="margin-bottom:20px;">
+              <label class="form-label">メモ</label>
+              <input type="text" id="h-memo" class="form-input" placeholder="血統・馬主など">
+            </div>
+            <button type="submit" class="btn-primary">追加する</button>
+          </form>
+          <div id="horse-msg" style="margin-top:12px;font-size:13px;"></div>
+          <!-- Password change -->
+          <div style="margin-top:28px;padding-top:20px;border-top:1px solid #E5E7EB;">
+            <div style="font-size:12px;color:#9CA3AF;margin-bottom:8px;">管理者設定</div>
+            <button class="btn-sm" onclick="openChangePasswordModal()">🔑 パスワード変更</button>
+          </div>
+        </div>
+      </div>
+      <!-- Horse list -->
+      <div class="card" style="padding:20px;">
+        <h3 style="font-size:15px;font-weight:700;color:var(--primary);margin-bottom:12px;">登録馬一覧</h3>
+        <div id="horse-list"></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- ========== Login Modal ========== -->
+<div id="login-modal" class="modal-overlay" onclick="if(event.target===this)closeLoginModal()">
+  <div class="modal-box">
+    <div class="modal-title">🔒 ログイン</div>
+    <div class="modal-sub">入力・編集にはパスワード認証が必要です</div>
+    <label class="form-label">パスワード</label>
+    <input type="password" id="login-pw" class="form-input" placeholder="パスワードを入力"
+           onkeydown="if(event.key==='Enter')submitLogin()">
+    <div id="login-error" style="color:#DC2626;font-size:13px;margin-top:8px;min-height:18px;"></div>
+    <div class="modal-actions">
+      <button class="btn-primary" onclick="submitLogin()">ログイン</button>
+      <button class="btn-secondary" onclick="closeLoginModal()">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== Change Password Modal ========== -->
+<div id="chpass-modal" class="modal-overlay" onclick="if(event.target===this)closeChangePasswordModal()">
+  <div class="modal-box">
+    <div class="modal-title">🔑 パスワード変更</div>
+    <div class="modal-sub">新しいパスワードを設定します</div>
+    <div style="margin-bottom:12px;">
+      <label class="form-label">新しいパスワード</label>
+      <input type="password" id="new-pw" class="form-input" placeholder="新しいパスワード">
+    </div>
+    <div>
+      <label class="form-label">確認（再入力）</label>
+      <input type="password" id="new-pw2" class="form-input" placeholder="もう一度入力">
+    </div>
+    <div id="chpass-error" style="color:#DC2626;font-size:13px;margin-top:8px;min-height:18px;"></div>
+    <div class="modal-actions">
+      <button class="btn-primary" onclick="submitChangePassword()">変更する</button>
+      <button class="btn-secondary" onclick="closeChangePasswordModal()">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== Edit Measurement Modal ========== -->
+<div id="edit-modal" class="modal-overlay" onclick="if(event.target===this)closeEditModal()">
+  <div class="modal-box" style="width:500px;">
+    <div class="modal-title">✏️ データ編集</div>
+    <div class="modal-sub">測定データを修正します</div>
+    <input type="hidden" id="edit-id">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div>
+        <label class="form-label">測定日 <span style="color:red">*</span></label>
+        <input type="date" id="edit-date" class="form-input">
+      </div>
+      <div>
+        <label class="form-label">馬名 <span style="color:red">*</span></label>
+        <select id="edit-horse" class="form-input"></select>
+      </div>
+      <div>
+        <label class="form-label">体高 (cm)</label>
+        <input type="number" id="edit-height" class="form-input" step="0.1" min="0" inputmode="decimal" placeholder="例: 155.5">
+      </div>
+      <div>
+        <label class="form-label">胸囲 (cm)</label>
+        <input type="number" id="edit-chest" class="form-input" step="0.1" min="0" inputmode="decimal" placeholder="例: 175.0">
+      </div>
+      <div>
+        <label class="form-label">管囲 (cm)</label>
+        <input type="number" id="edit-cannon" class="form-input" step="0.1" min="0" inputmode="decimal" placeholder="例: 18.5">
+      </div>
+      <div>
+        <label class="form-label">体重 (kg)</label>
+        <input type="number" id="edit-weight" class="form-input" step="0.5" min="0" inputmode="decimal" placeholder="例: 420">
+      </div>
+    </div>
+    <div style="margin-top:14px;">
+      <label class="form-label">メモ</label>
+      <input type="text" id="edit-memo" class="form-input" placeholder="自由記入欄">
+    </div>
+    <div id="edit-error" style="color:#DC2626;font-size:13px;margin-top:8px;min-height:18px;"></div>
+    <div class="modal-actions">
+      <button class="btn-primary" onclick="saveEditModal()">保存する</button>
+      <button class="btn-secondary" onclick="closeEditModal()">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== Logout Confirm Modal ========== -->
+<div id="logout-modal" class="modal-overlay" onclick="if(event.target===this)closeLogoutModal()">
+  <div class="modal-box" style="text-align:center;">
+    <div style="font-size:40px;margin-bottom:12px;">🔓</div>
+    <div class="modal-title" style="text-align:center;">ログアウトしますか？</div>
+    <div class="modal-sub" style="text-align:center;">ログアウトすると閲覧専用モードに戻ります</div>
+    <div class="modal-actions" style="justify-content:center;">
+      <button class="btn-danger" style="padding:9px 20px;font-size:14px;" onclick="logout()">ログアウト</button>
+      <button class="btn-secondary" onclick="closeLogoutModal()">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<!-- Loading Overlay -->
+<div id="loading-overlay" style="display:none;position:fixed;inset:0;background:rgba(240,244,248,.92);z-index:9999;align-items:center;justify-content:center;flex-direction:column;gap:16px;">
+  <div style="width:44px;height:44px;border:4px solid #D6E4F0;border-top-color:#1F4E79;border-radius:50%;animation:spin .9s linear infinite;"></div>
+  <div style="font-size:14px;font-weight:600;color:#1F4E79;">データを読み込んでいます…</div>
+</div>
+<style>@keyframes spin { to { transform: rotate(360deg); } }</style>
+
+<script>
+// ============================================================
+// AUTH
+// ============================================================
+const PASS_HASH_KEY = 'sokkaku_pass_hash';
+// SHA-256 of "equineracing"
+const DEFAULT_HASH  = '1a50bec11e278d393748bed41daf41181bb5c5f64ad6508ddd41f2959af76cdf';
+
+let authenticated = sessionStorage.getItem('sokkaku_auth') === '1';
+
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+function getStoredHash() {
+  return localStorage.getItem(PASS_HASH_KEY) || DEFAULT_HASH;
+}
+
+async function verifyPassword(pw) {
+  return (await sha256(pw)) === getStoredHash();
+}
+
+function logout() {
+  authenticated = false;
+  sessionStorage.removeItem('sokkaku_auth');
+  closeLogoutModal();
+  updateAuthUI();
+  // Re-render current tab to show lock screen if needed
+  const active = document.querySelector('.tab-panel.active');
+  if (active?.id === 'tab-input')  renderInputTab();
+  if (active?.id === 'tab-master') renderMasterTab();
+}
+
+function updateAuthUI() {
+  const btn   = document.getElementById('auth-btn');
+  const label = document.getElementById('auth-label');
+  if (authenticated) {
+    btn.textContent = '🔓 ログアウト';
+    btn.classList.add('unlocked');
+    label.textContent = '編集モード';
+  } else {
+    btn.textContent = '🔒 ログイン';
+    btn.classList.remove('unlocked');
+    label.textContent = '閲覧モード';
+  }
+}
+
+function handleAuthBtn() {
+  if (authenticated) openLogoutModal();
+  else openLoginModal();
+}
+
+// --- Login modal ---
+let _afterLogin = null;
+
+function openLoginModal(callback) {
+  _afterLogin = callback || null;
+  document.getElementById('login-pw').value = '';
+  document.getElementById('login-error').textContent = '';
+  document.getElementById('login-modal').classList.add('open');
+  setTimeout(() => document.getElementById('login-pw').focus(), 100);
+}
+function closeLoginModal() {
+  document.getElementById('login-modal').classList.remove('open');
+}
+async function submitLogin() {
+  const pw  = document.getElementById('login-pw').value;
+  const err = document.getElementById('login-error');
+  if (!pw) { err.textContent = 'パスワードを入力してください'; return; }
+  const ok = await verifyPassword(pw);
+  if (ok) {
+    authenticated = true;
+    sessionStorage.setItem('sokkaku_auth', '1');
+    closeLoginModal();
+    updateAuthUI();
+    renderInputTab();
+    renderMasterTab();
+    if (_afterLogin) _afterLogin();
+  } else {
+    err.textContent = 'パスワードが正しくありません';
+    document.getElementById('login-pw').value = '';
+    document.getElementById('login-pw').focus();
+  }
+}
+
+// --- Logout modal ---
+function openLogoutModal()  { document.getElementById('logout-modal').classList.add('open'); }
+function closeLogoutModal() { document.getElementById('logout-modal').classList.remove('open'); }
+
+// --- Change password modal ---
+function openChangePasswordModal() {
+  document.getElementById('new-pw').value = '';
+  document.getElementById('new-pw2').value = '';
+  document.getElementById('chpass-error').textContent = '';
+  document.getElementById('chpass-modal').classList.add('open');
+  setTimeout(() => document.getElementById('new-pw').focus(), 100);
+}
+function closeChangePasswordModal() {
+  document.getElementById('chpass-modal').classList.remove('open');
+}
+async function submitChangePassword() {
+  const pw  = document.getElementById('new-pw').value;
+  const pw2 = document.getElementById('new-pw2').value;
+  const err = document.getElementById('chpass-error');
+  if (!pw)        { err.textContent = '新しいパスワードを入力してください'; return; }
+  if (pw.length < 4) { err.textContent = '4文字以上で設定してください'; return; }
+  if (pw !== pw2) { err.textContent = 'パスワードが一致しません'; return; }
+  const hash = await sha256(pw);
+  localStorage.setItem(PASS_HASH_KEY, hash);
+  closeChangePasswordModal();
+  alert('パスワードを変更しました');
+}
+
+// ============================================================
+// DATA LAYER  –  JSONBin.io cloud storage
+// ============================================================
+const BIN_ID     = '69f7ee3caaba8821976a10ba';
+const MASTER_KEY = '$2a$10$QXG7gvLJJ1IXm3rr6.N0..TvoagKqg673WB6Do7bFre02pxOKydH.';
+const ACCESS_KEY = '$2a$10$X1hcm4xwLyoclRu66IfoLeHMAJZ9knFxGv/gdI5rTKb4FMqK6I/su';
+const BIN_URL    = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+const LOCAL_KEY  = 'sokkaku_v1';
+
+let dataCache = null;
+let syncTimer = null;
+
+function loadData() {
+  return dataCache || initSampleData(false);
+}
+
+function saveData(data) {
+  dataCache = data;
+  localStorage.setItem(LOCAL_KEY, JSON.stringify(data));
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => pushToCloud(data), 800);
+}
+
+async function fetchFromCloud() {
+  setSyncStatus('loading');
+  try {
+    const res = await fetch(BIN_URL + '/latest', {
+      headers: { 'X-Master-Key': MASTER_KEY, 'X-Access-Key': ACCESS_KEY }
+    });
+    if (!res.ok) throw new Error(res.status);
+    const json = await res.json();
+    dataCache = json.record;
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(dataCache));
+    setSyncStatus('ok');
+  } catch(e) {
+    console.warn('Cloud fetch failed, using local fallback:', e);
+    const raw = localStorage.getItem(LOCAL_KEY);
+    dataCache = raw ? JSON.parse(raw) : initSampleData(false);
+    setSyncStatus('error');
+  }
+}
+
+async function pushToCloud(data) {
+  setSyncStatus('saving');
+  try {
+    const res = await fetch(BIN_URL, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Master-Key': MASTER_KEY,
+        'X-Access-Key': ACCESS_KEY
+      },
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw new Error(res.status);
+    setSyncStatus('ok');
+  } catch(e) {
+    console.warn('Cloud push failed:', e);
+    setSyncStatus('error');
+  }
+}
+
+function setSyncStatus(state) {
+  const el = document.getElementById('sync-status');
+  if (!el) return;
+  const map = {
+    loading: ['⟳ 読込中…',  '#93C5FD'],
+    saving:  ['⟳ 保存中…',  '#93C5FD'],
+    ok:      ['✓ 同期済み',  '#4ADE80'],
+    error:   ['⚠ オフライン','#FCA5A5'],
+  };
+  const [text, color] = map[state] || map.ok;
+  el.textContent = text;
+  el.style.color = color;
+}
+
+function showLoadingOverlay(visible) {
+  const el = document.getElementById('loading-overlay');
+  if (el) el.style.display = visible ? 'flex' : 'none';
+}
+
+function initSampleData(save = true) {
+  const horses = [
+    { id: 'h1', name: 'ミスアシング25',   sex: '牝', birthDate: '2025-02-15', memo: '' },
+    { id: 'h2', name: 'クリルカレント25', sex: '牡', birthDate: '2025-03-02', memo: '' },
+    { id: 'h3', name: 'サンプルホース25', sex: '牡', birthDate: '2025-04-08', memo: '' },
+  ];
+  const measurements = [
+    { id: 'm1',  date: '2026-01-05', horseId: 'h1', height: 145,   chest: 166,   cannon: 18.0, weight: null, memo: '' },
+    { id: 'm2',  date: '2026-02-05', horseId: 'h1', height: 147,   chest: 169,   cannon: 18.2, weight: null, memo: '' },
+    { id: 'm3',  date: '2026-03-05', horseId: 'h1', height: 149,   chest: 172,   cannon: 18.4, weight: null, memo: '' },
+    { id: 'm4',  date: '2026-04-05', horseId: 'h1', height: 151,   chest: 175,   cannon: 18.7, weight: null, memo: '' },
+    { id: 'm5',  date: '2026-01-05', horseId: 'h2', height: 143,   chest: 164,   cannon: 17.8, weight: null, memo: '' },
+    { id: 'm6',  date: '2026-02-05', horseId: 'h2', height: 145.5, chest: 167.5, cannon: 18.0, weight: null, memo: '' },
+    { id: 'm7',  date: '2026-03-05', horseId: 'h2', height: 148,   chest: 170,   cannon: 18.3, weight: null, memo: '' },
+    { id: 'm8',  date: '2026-04-05', horseId: 'h2', height: 150,   chest: 173,   cannon: 18.6, weight: null, memo: '' },
+    { id: 'm9',  date: '2026-01-05', horseId: 'h3', height: 140,   chest: 160,   cannon: 17.4, weight: null, memo: '' },
+    { id: 'm10', date: '2026-02-05', horseId: 'h3', height: 142,   chest: 163,   cannon: 17.7, weight: null, memo: '' },
+    { id: 'm11', date: '2026-03-05', horseId: 'h3', height: 144,   chest: 166,   cannon: 17.9, weight: null, memo: '' },
+    { id: 'm12', date: '2026-04-05', horseId: 'h3', height: 146,   chest: 169,   cannon: 18.1, weight: null, memo: '' },
+  ];
+  const data = { horses, measurements };
+  if (save) saveData(data);
+  return data;
+}
+
+function uid() {
+  return crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
+}
+
+// ============================================================
+// TAB MANAGEMENT
+// ============================================================
+function switchTab(name, e) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.classList.remove('active'); b.classList.add('inactive');
+  });
+  document.getElementById('tab-' + name).classList.add('active');
+  if (e) { e.target.classList.add('active'); e.target.classList.remove('inactive'); }
+
+  if (name === 'trend')   { refreshHorseSelects(); renderTrend(); }
+  if (name === 'input')   { refreshHorseSelects(); renderInputTab(); }
+  if (name === 'summary') { renderSummary(); }
+  if (name === 'master')  { renderMasterTab(); }
+}
+
+// ============================================================
+// INPUT TAB (auth-gated)
+// ============================================================
+function renderInputTab() {
+  const lock    = document.getElementById('input-lock');
+  const content = document.getElementById('input-content');
+  if (authenticated) {
+    lock.style.display    = 'none';
+    content.style.display = 'block';
+    document.getElementById('f-date').value = new Date().toISOString().slice(0, 10);
+    renderRecent();
+  } else {
+    lock.style.display    = 'block';
+    content.style.display = 'none';
+  }
+}
+
+// ============================================================
+// MASTER TAB (auth-gated for write)
+// ============================================================
+function renderMasterTab() {
+  const lockEl   = document.getElementById('master-lock');
+  const formWrap = document.getElementById('master-form-wrap');
+  if (authenticated) {
+    lockEl.style.display   = 'none';
+    formWrap.style.display = 'block';
+  } else {
+    lockEl.style.display   = 'block';
+    formWrap.style.display = 'none';
+  }
+  renderHorseList();
+}
+
+// ============================================================
+// HORSE SELECTS
+// ============================================================
+function refreshHorseSelects() {
+  const data = loadData();
+  const opts  = data.horses.map(h => `<option value="${h.id}">${h.name}</option>`).join('');
+  ['trend-horse-select', 'f-horse'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const prev = el.value;
+    el.innerHTML = (id === 'f-horse'
+      ? '<option value="">選択してください</option>'
+      : '<option value="">-- 馬を選んでください --</option>') + opts;
+    if (prev) el.value = prev;
+  });
+}
+
+// ============================================================
+// HORSE MASTER
+// ============================================================
+function saveHorse(e) {
+  e.preventDefault();
+  if (!authenticated) return;
+  const name = document.getElementById('h-name').value.trim();
+  if (!name) return;
+  const data = loadData();
+  if (data.horses.find(h => h.name === name)) {
+    showMsg('horse-msg', '同じ馬名が既に登録されています', 'error'); return;
+  }
+  data.horses.push({
+    id: uid(), name,
+    sex:       document.getElementById('h-sex').value,
+    birthDate: document.getElementById('h-birth').value,
+    memo:      document.getElementById('h-memo').value.trim(),
+  });
+  saveData(data);
+  document.getElementById('horse-form').reset();
+  showMsg('horse-msg', `「${name}」を追加しました`, 'ok');
+  renderHorseList();
+  refreshHorseSelects();
+}
+
+function deleteHorse(id) {
+  if (!authenticated) return;
+  const data  = loadData();
+  const horse = data.horses.find(h => h.id === id);
+  if (!horse) return;
+  if (!confirm(`「${horse.name}」と全測定データを削除します。よろしいですか？`)) return;
+  data.horses       = data.horses.filter(h => h.id !== id);
+  data.measurements = data.measurements.filter(m => m.horseId !== id);
+  saveData(data);
+  renderHorseList();
+  refreshHorseSelects();
+  renderTrend();
+}
+
+function renderHorseList() {
+  const data = loadData();
+  const el   = document.getElementById('horse-list');
+  if (!data.horses.length) {
+    el.innerHTML = '<div class="empty-state">馬が登録されていません</div>'; return;
+  }
+  const showDel = authenticated;
+  el.innerHTML = `<table style="width:100%;border-collapse:collapse;">
+    <thead><tr>
+      <th class="th">馬名</th><th class="th">性別</th><th class="th">生年月日</th>
+      ${showDel ? '<th class="th"></th>' : ''}
+    </tr></thead>
+    <tbody>
+    ${data.horses.map(h => `<tr>
+      <td class="td left">${h.name}</td>
+      <td class="td">${h.sex || '-'}</td>
+      <td class="td">${h.birthDate ? h.birthDate.replace(/-/g,'/') : '-'}</td>
+      ${showDel ? `<td class="td"><button class="btn-danger" onclick="deleteHorse('${h.id}')">削除</button></td>` : ''}
+    </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+// ============================================================
+// MEASUREMENT INPUT
+// ============================================================
+function saveMeasurement(e) {
+  e.preventDefault();
+  if (!authenticated) return;
+  const date    = document.getElementById('f-date').value;
+  const horseId = document.getElementById('f-horse').value;
+  if (!date || !horseId) { showMsg('form-msg', '測定日と馬名は必須です', 'error'); return; }
+  const parse = id => { const v = document.getElementById(id).value; return v === '' ? null : parseFloat(v); };
+  const data = loadData();
+  data.measurements.push({
+    id: uid(), date, horseId,
+    height: parse('f-height'),
+    chest:  parse('f-chest'),
+    cannon: parse('f-cannon'),
+    weight: parse('f-weight'),
+    memo:   document.getElementById('f-memo').value.trim(),
+  });
+  saveData(data);
+  showMsg('form-msg', '保存しました ✓', 'ok');
+  clearForm();
+  renderRecent();
+}
+
+function clearForm() {
+  document.getElementById('measurement-form').reset();
+  document.getElementById('f-date').value = new Date().toISOString().slice(0, 10);
+}
+
+function renderRecent() {
+  const data     = loadData();
+  const horseMap = Object.fromEntries(data.horses.map(h => [h.id, h.name]));
+  const recent   = [...data.measurements].sort((a,b) => b.date.localeCompare(a.date)).slice(0, 10);
+  const el       = document.getElementById('recent-list');
+  if (!recent.length) { el.innerHTML = '<div class="empty-state">データがありません</div>'; return; }
+  el.innerHTML = `<table style="width:100%;border-collapse:collapse;">
+    <thead><tr>
+      <th class="th">測定日</th><th class="th">馬名</th>
+      <th class="th">体高</th><th class="th">胸囲</th><th class="th">管囲</th><th class="th">体重</th>
+      <th class="th"></th>
+    </tr></thead>
+    <tbody>
+    ${recent.map(m => `<tr>
+      <td class="td">${m.date.replace(/-/g,'/')}</td>
+      <td class="td left">${horseMap[m.horseId] || '?'}</td>
+      <td class="td">${m.height ?? '-'}</td>
+      <td class="td">${m.chest  ?? '-'}</td>
+      <td class="td">${m.cannon ?? '-'}</td>
+      <td class="td">${m.weight ?? '-'}</td>
+      <td class="td" style="white-space:nowrap;">
+        <button class="btn-sm"    onclick="openEditModal('${m.id}')"      style="margin-right:4px;">編集</button>
+        <button class="btn-danger" onclick="deleteMeasurement('${m.id}')">削除</button>
+      </td>
+    </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+function deleteMeasurement(id) {
+  if (!authenticated) return;
+  if (!confirm('このデータを削除しますか？')) return;
+  const data = loadData();
+  data.measurements = data.measurements.filter(m => m.id !== id);
+  saveData(data);
+  renderRecent();
+}
+
+// ============================================================
+// EDIT MEASUREMENT
+// ============================================================
+function openEditModal(id) {
+  if (!authenticated) return;
+  const data = loadData();
+  const m = data.measurements.find(m => m.id === id);
+  if (!m) return;
+
+  document.getElementById('edit-id').value      = id;
+  document.getElementById('edit-date').value    = m.date;
+  document.getElementById('edit-height').value  = m.height ?? '';
+  document.getElementById('edit-chest').value   = m.chest  ?? '';
+  document.getElementById('edit-cannon').value  = m.cannon ?? '';
+  document.getElementById('edit-weight').value  = m.weight ?? '';
+  document.getElementById('edit-memo').value    = m.memo   || '';
+  document.getElementById('edit-error').textContent = '';
+
+  const horseOpts = data.horses
+    .map(h => `<option value="${h.id}"${h.id === m.horseId ? ' selected' : ''}>${h.name}</option>`)
+    .join('');
+  document.getElementById('edit-horse').innerHTML = horseOpts;
+
+  document.getElementById('edit-modal').classList.add('open');
+}
+
+function closeEditModal() {
+  document.getElementById('edit-modal').classList.remove('open');
+}
+
+function saveEditModal() {
+  if (!authenticated) return;
+  const id      = document.getElementById('edit-id').value;
+  const date    = document.getElementById('edit-date').value;
+  const horseId = document.getElementById('edit-horse').value;
+  if (!date || !horseId) {
+    document.getElementById('edit-error').textContent = '測定日と馬名は必須です'; return;
+  }
+  const parse = key => {
+    const v = document.getElementById('edit-' + key).value;
+    return v === '' ? null : parseFloat(v);
+  };
+  const data = loadData();
+  const idx  = data.measurements.findIndex(m => m.id === id);
+  if (idx === -1) return;
+  data.measurements[idx] = {
+    ...data.measurements[idx],
+    date, horseId,
+    height: parse('height'),
+    chest:  parse('chest'),
+    cannon: parse('cannon'),
+    weight: parse('weight'),
+    memo:   document.getElementById('edit-memo').value.trim(),
+  };
+  saveData(data);
+  closeEditModal();
+  renderRecent();
+  renderTrend();
+  renderSummary();
+}
+
+// ============================================================
+// SUMMARY TABLE
+// ============================================================
+function renderSummary() {
+  const data = loadData();
+  const el   = document.getElementById('summary-table');
+  if (!data.horses.length) { el.innerHTML = '<div class="empty-state">馬が登録されていません</div>'; return; }
+
+  const rows = data.horses.map(horse => {
+    const ms = data.measurements
+      .filter(m => m.horseId === horse.id)
+      .sort((a,b) => a.date.localeCompare(b.date));
+    return { horse, latest: ms[ms.length-1]||null, prev: ms[ms.length-2]||null };
+  });
+
+  const fmt   = v => v != null ? v.toFixed(1) : '-';
+  const delta = (cur, prv, key) => {
+    if (!cur || !prv || cur[key]==null || prv[key]==null) return '<span class="delta-zero">-</span>';
+    const d = cur[key] - prv[key];
+    const cls  = d > 0 ? 'delta-pos' : d < 0 ? 'delta-neg' : 'delta-zero';
+    const sign = d > 0 ? '+' : '';
+    return `<span class="${cls}">${sign}${d.toFixed(1)}</span>`;
+  };
+
+  el.innerHTML = `<table style="width:100%;border-collapse:collapse;">
+    <thead><tr>
+      <th class="th">馬名</th><th class="th">最新測定日</th>
+      <th class="th">体高</th><th class="th">前回比</th>
+      <th class="th">胸囲</th><th class="th">前回比</th>
+      <th class="th">管囲</th><th class="th">前回比</th>
+      <th class="th">体重</th><th class="th">前回比</th>
+    </tr></thead>
+    <tbody>
+    ${rows.map(({horse,latest,prev}) => `<tr>
+      <td class="td left"><strong>${horse.name}</strong></td>
+      <td class="td">${latest ? latest.date.replace(/-/g,'/') : '-'}</td>
+      <td class="td">${latest ? fmt(latest.height) : '-'}</td>
+      <td class="td">${delta(latest,prev,'height')}</td>
+      <td class="td">${latest ? fmt(latest.chest)  : '-'}</td>
+      <td class="td">${delta(latest,prev,'chest')}</td>
+      <td class="td">${latest ? fmt(latest.cannon) : '-'}</td>
+      <td class="td">${delta(latest,prev,'cannon')}</td>
+      <td class="td">${latest ? fmt(latest.weight) : '-'}</td>
+      <td class="td">${delta(latest,prev,'weight')}</td>
+    </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+// ============================================================
+// TREND CHART
+// ============================================================
+let trendChart = null;
+
+const METRICS = {
+  height: { label: '体高 (cm)', color: '#3B82F6', yAxisID: 'y-height' },
+  chest:  { label: '胸囲 (cm)', color: '#10B981', yAxisID: 'y-chest'  },
+  cannon: { label: '管囲 (cm)', color: '#F59E0B', yAxisID: 'y-cannon' },
+  weight: { label: '体重 (kg)', color: '#EF4444', yAxisID: 'y-weight' },
+};
+
+function getCheckedMetrics() {
+  return [...document.querySelectorAll('#metric-toggles input:checked')].map(i => i.value);
+}
+
+function renderTrend() {
+  const horseId = document.getElementById('trend-horse-select').value;
+  const el      = document.getElementById('trend-content');
+  if (!horseId) {
+    if (trendChart) { trendChart.destroy(); trendChart = null; }
+    el.innerHTML = '<div class="empty-state card">馬を選択すると推移グラフが表示されます</div>';
+    return;
+  }
+  const data  = loadData();
+  const horse = data.horses.find(h => h.id === horseId);
+  if (!horse) return;
+  const ms      = data.measurements.filter(m => m.horseId === horseId).sort((a,b) => a.date.localeCompare(b.date));
+  const checked = getCheckedMetrics();
+  const labels  = ms.map(m => m.date.replace(/-/g,'/'));
+  const latest  = ms[ms.length-1];
+  const prev    = ms[ms.length-2];
+
+  const cardFmt = (key, unit) => {
+    if (!latest || latest[key]==null) return '<div class="summary-card"><div class="val">-</div><div class="sub">未測定</div></div>';
+    const val  = latest[key];
+    const diff = (prev && prev[key]!=null) ? (val - prev[key]) : null;
+    const diffStr = diff!=null
+      ? `前回比 <span class="${diff>0?'delta-pos':diff<0?'delta-neg':'delta-zero'}">${diff>0?'+':''}${diff.toFixed(1)}</span>`
+      : '初回測定';
+    return `<div class="summary-card"><div class="val">${val.toFixed(1)} ${unit}</div><div class="sub">${diffStr}</div></div>`;
+  };
+
+  const scales = { x: { grid: { color: '#F3F4F6' }, ticks: { font: { size: 11 } } } };
+  checked.forEach((key, i) => {
+    scales[METRICS[key].yAxisID] = {
+      type: 'linear', position: i%2===0 ? 'left' : 'right',
+      grid: { drawOnChartArea: i===0 },
+      ticks: { color: METRICS[key].color, font: { size: 11 } },
+      title: { display: true, text: METRICS[key].label, color: METRICS[key].color, font: { size: 11 } }
+    };
+  });
+
+  const datasets = checked.map(key => ({
+    label: METRICS[key].label, data: ms.map(m => m[key]),
+    borderColor: METRICS[key].color, backgroundColor: METRICS[key].color+'22',
+    borderWidth: 2.5, pointRadius: 4, pointHoverRadius: 6,
+    fill: false, tension: 0.3, yAxisID: METRICS[key].yAxisID, spanGaps: true,
+  }));
+
+  el.innerHTML = `
+    <div class="card" style="padding:20px;margin-bottom:16px;">
+      <div style="font-size:15px;font-weight:700;color:var(--primary);margin-bottom:12px;">📊 ${horse.name} — 推移グラフ</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;" id="summary-cards">
+        <div><div style="font-size:11px;color:#6B7280;margin-bottom:4px;">体高</div>${cardFmt('height','cm')}</div>
+        <div><div style="font-size:11px;color:#6B7280;margin-bottom:4px;">胸囲</div>${cardFmt('chest','cm')}</div>
+        <div><div style="font-size:11px;color:#6B7280;margin-bottom:4px;">管囲</div>${cardFmt('cannon','cm')}</div>
+        <div><div style="font-size:11px;color:#6B7280;margin-bottom:4px;">体重</div>${cardFmt('weight','kg')}</div>
+      </div>
+      <div class="chart-container" style="position:relative;height:320px;">
+        <canvas id="trend-chart"></canvas>
+      </div>
+    </div>
+    <div class="card" style="padding:20px;">
+      <div style="font-size:14px;font-weight:700;color:var(--primary);margin-bottom:10px;">測定履歴</div>
+      <div style="overflow-x:auto;">${buildDataTable(ms)}</div>
+    </div>`;
+
+  if (trendChart) { trendChart.destroy(); trendChart = null; }
+  if (!ms.length || !checked.length) return;
+
+  trendChart = new Chart(document.getElementById('trend-chart').getContext('2d'), {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { font: { size: 12 }, boxWidth: 14 } },
+        tooltip: { mode: 'index', intersect: false }
+      },
+      scales,
+      interaction: { mode: 'nearest', axis: 'x', intersect: false },
+    }
+  });
+}
+
+function buildDataTable(ms) {
+  if (!ms.length) return '<div class="empty-state">データがありません</div>';
+  const fmt = v => v!=null ? v.toFixed(1) : '-';
+  const editCol = authenticated ? '<th class="th"></th>' : '';
+  return `<table style="width:100%;border-collapse:collapse;">
+    <thead><tr>
+      <th class="th">測定日</th>
+      <th class="th" style="background:#3B82F6;">体高(cm)</th>
+      <th class="th" style="background:#10B981;">胸囲(cm)</th>
+      <th class="th" style="background:#F59E0B;">管囲(cm)</th>
+      <th class="th" style="background:#EF4444;">体重(kg)</th>
+      <th class="th">メモ</th>
+      ${editCol}
+    </tr></thead>
+    <tbody>
+    ${[...ms].reverse().map(m => `<tr>
+      <td class="td">${m.date.replace(/-/g,'/')}</td>
+      <td class="td">${fmt(m.height)}</td>
+      <td class="td">${fmt(m.chest)}</td>
+      <td class="td">${fmt(m.cannon)}</td>
+      <td class="td">${fmt(m.weight)}</td>
+      <td class="td left">${m.memo||''}</td>
+      ${authenticated ? `<td class="td"><button class="btn-sm" onclick="openEditModal('${m.id}')">編集</button></td>` : ''}
+    </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+// ============================================================
+// CSV EXPORT
+// ============================================================
+function exportCSV() {
+  const data     = loadData();
+  const horseMap = Object.fromEntries(data.horses.map(h => [h.id, h]));
+  const rows = [['測定日','馬名','性別','生年月日','体高(cm)','胸囲(cm)','管囲(cm)','体重(kg)','メモ']];
+  [...data.measurements]
+    .sort((a,b) => a.date.localeCompare(b.date) || (horseMap[a.horseId]?.name||'').localeCompare(horseMap[b.horseId]?.name||''))
+    .forEach(m => {
+      const h = horseMap[m.horseId] || {};
+      rows.push([m.date, h.name||'', h.sex||'', h.birthDate||'',
+        m.height??'', m.chest??'', m.cannon??'', m.weight??'', m.memo||'']);
+    });
+  const csv  = '﻿' + rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a    = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(blob),
+    download: `測尺データ_${new Date().toISOString().slice(0,10)}.csv`
+  });
+  a.click();
+}
+
+// ============================================================
+// UTILS
+// ============================================================
+function showMsg(id, msg, type) {
+  const el = document.getElementById(id);
+  el.style.color  = type === 'ok' ? '#16A34A' : '#DC2626';
+  el.textContent  = msg;
+  setTimeout(() => { el.textContent = ''; }, 3000);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+async function init() {
+  showLoadingOverlay(true);
+  await fetchFromCloud();
+  showLoadingOverlay(false);
+  updateAuthUI();
+  refreshHorseSelects();
+  renderInputTab();
+  renderMasterTab();
+}
+init();
+</script>
+
+<style>
+/* ===== MOBILE ===== */
+@media (max-width: 640px) {
+  /* Bottom tab bar */
+  #tab-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 200;
+    border-top: 1px solid #E5E7EB; border-bottom: none !important;
+    box-shadow: 0 -2px 12px rgba(0,0,0,.1);
+    justify-content: space-around; overflow: visible;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+  #tab-nav .tab-btn {
+    flex: 1; padding: 6px 2px 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    border-bottom: none !important; border-top: 3px solid transparent;
+    font-size: 10px; min-width: 0;
+  }
+  #tab-nav .tab-btn.active {
+    border-top: 3px solid #4FC3F7; border-bottom: none !important;
+    background: #EEF4FB;
+  }
+  #tab-nav .tab-btn .tab-icon { font-size: 20px; line-height: 1; }
+  #tab-nav .tab-btn .tab-label { font-size: 10px; }
+
+  /* Body offset for bottom bar */
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0)); }
+  #main-content { padding: 12px; }
+
+  /* Header compact */
+  .page-header { padding: 10px 14px; }
+  .page-header svg { width: 22px; height: 22px; }
+  .page-header div:nth-child(2) > div:first-child { font-size: 15px; }
+  .page-header div:nth-child(2) > div:last-child  { display: none; }
+  .auth-label-text { display: none; }
+  #auth-label { display: none; }
+  .auth-btn { padding: 5px 10px; font-size: 12px; }
+
+  /* Inputs — 16px prevents iOS auto-zoom */
+  .form-input { font-size: 16px !important; padding: 11px 12px; }
+  select.form-input { font-size: 16px !important; }
+
+  /* Buttons — 44px min touch target */
+  .btn-primary   { min-height: 44px; font-size: 15px; padding: 10px 18px; }
+  .btn-secondary { min-height: 44px; font-size: 15px; padding: 10px 18px; }
+  .btn-danger    { min-height: 36px; font-size: 13px; padding: 8px 14px; }
+
+  /* Form full-width buttons */
+  #measurement-form .btn-primary,
+  #measurement-form .btn-secondary { width: 100%; }
+
+  /* Cards */
+  .card { border-radius: 8px; }
+  #main-content > div > .card { margin-bottom: 12px; }
+
+  /* Summary metric cards */
+  #summary-cards { grid-template-columns: 1fr 1fr !important; gap: 8px !important; }
+  .summary-card { padding: 10px 8px; }
+  .summary-card .val { font-size: 17px; }
+  .summary-card .sub { font-size: 10px; }
+
+  /* Chart smaller on mobile */
+  .chart-container { height: 220px !important; }
+
+  /* Metric toggles wrap nicely */
+  #metric-toggles label { padding: 5px 10px; font-size: 12px; }
+
+  /* Horse master grid */
+  .responsive-grid { grid-template-columns: 1fr !important; }
+
+  /* Modal */
+  .modal-box { padding: 24px 20px; }
+
+  /* Lock screen */
+  .lock-screen { padding: 36px 16px; }
+  .lock-icon   { font-size: 40px; }
+  .lock-title  { font-size: 16px; }
+}
+</style>
+</body>
+</html>
